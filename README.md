@@ -1,64 +1,52 @@
 # tigr-deeplink
 
-Register URI schemes and receive deep links in Tigr programs.
+Register custom URI schemes (deep links) and read the launch URI from the command line. Uses the Windows Registry (HKCU\Software\Classes) on Windows x64 and an XDG `.desktop` file with `xdg-mime` on Linux x64.
 
 ## Install
 
-```sh
+```
 daomai install tigr-deeplink
 ```
 
-## Import
+## Quick start
 
-```python
+```tigr
 import deeplink
+import platform
+
+exe: str = "C:\\MyApp\\myapp.exe"
+if platform.name() != "windows":
+    exe = "/usr/local/bin/myapp"
+
+deeplink.deeplink_register("myapp", exe)
+
+# At startup, check if launched via a deep link
+uri: str = deeplink.deeplink_from_args()
+if uri != "":
+    print("launched via: " + uri)
 ```
 
 ## API
 
-```python
-deeplink.deeplink_register(scheme: str, exe_path: str) -> bool
-deeplink.deeplink_unregister(scheme: str)
-deeplink.deeplink_is_registered(scheme: str) -> bool
-deeplink.deeplink_from_args() -> str
-```
+### `deeplink_register(scheme: str, exe_path: str) -> bool`
+Register `scheme://` so the OS launches `exe_path` with the URI as the first argument. Returns `True` on success.
 
-## Example
+### `deeplink_unregister(scheme: str) -> None`
+Remove the URI scheme registration. No-op when the scheme is not registered.
 
-```python
-import deeplink
-import platform
+### `deeplink_is_registered(scheme: str) -> bool`
+Return `True` when `scheme://` is currently registered for the current user.
 
-exe = "C:\\MyApp\\myapp.exe" if platform.name() == "windows" else "/usr/local/bin/myapp"
-
-# Register "myapp://" so the OS opens myapp.exe for myapp:// URLs
-deeplink.deeplink_register("myapp", exe)
-
-# At program startup, check if launched via deep link
-uri = deeplink.deeplink_from_args()
-if uri != "":
-    print("launched via deep link: " + uri)
-
-# Check registration
-if deeplink.deeplink_is_registered("myapp"):
-    print("myapp:// is registered")
-
-# Remove registration
-deeplink.deeplink_unregister("myapp")
-```
+### `deeplink_from_args() -> str`
+Return the deep link URI the process was launched with (the first command-line argument that contains `"://"`), or `""` when the process was not launched via a deep link. Call once at startup.
 
 ## Platform support
 
-| Platform | Backend |
-| --- | --- |
-| Windows x64 | `HKCU\Software\Classes` via `advapi32.dll` |
-| Linux x64 | `~/.local/share/applications` `.desktop` file + `xdg-mime` |
+| Platform | Status |
+|----------|--------|
+| Windows x64 | ✅ |
+| Linux x64 | ✅ |
+| Android ARM64 | ❌ |
 
-On Linux, `xdg-mime` and `update-desktop-database` must be installed; the functions silently no-op when they are absent.
-
-## Origin
-
-Ported from the URI scheme registration pattern used by
-[tauri-plugin-deep-link](https://github.com/tauri-apps/tauri-plugin-deep-link)
-(MIT / Apache-2.0).  No upstream code was copied; only the registry key layout
-and `.desktop` approach were taken as reference.
+## License
+MIT or Apache-2.0 — see LICENSE files.
