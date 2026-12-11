@@ -1,0 +1,10 @@
+{
+  "name": "tigr-deeplink",
+  "description": "Register URI schemes and receive deep links: Windows Registry backend (advapi32), Linux xdg-mime / .desktop backend, read the URI from command-line arguments.",
+  "latest": "",
+  "versions": {},
+  "imports": [
+    "deeplink"
+  ],
+  "verified_targets": []
+}
