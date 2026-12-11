@@ -1,0 +1,81 @@
+# Tests for tigr-deeplink (Windows x64).
+#
+# Covers:
+#   _extract_uri  — command-line parsing helper (no OS side effects)
+#   deeplink_register / deeplink_is_registered / deeplink_unregister  — HKCU registry
+#   deeplink_from_args  — returns "" in a plain daomai run invocation
+#
+# Run from the repository root:
+#   daomai build tests\test_deeplink.tg --release --path . --path <tigr-win32> -o out\test_deeplink.exe
+#   out\test_deeplink.exe
+
+from deeplink import deeplink_register, deeplink_unregister, deeplink_is_registered, deeplink_from_args
+from deeplink.deeplink_win import _extract_uri
+
+ok: bool = True
+
+# ---------------------------------------------------------------- helpers --
+
+def fail(msg: str) -> None:
+    global ok
+    print("FAIL: " + msg)
+    ok = False
+
+# ---------------------------------------------------------------- _extract_uri --
+
+# No URI in empty command line
+r0: str = _extract_uri("")
+if r0 != "":
+    fail("_extract_uri('') expected '' got '" + r0 + "'")
+
+# URI as second token (quoted exe)
+r1: str = _extract_uri("\"C:\\MyApp\\app.exe\" myapp://open/page")
+if r1 != "myapp://open/page":
+    fail("_extract_uri quoted: expected 'myapp://open/page' got '" + r1 + "'")
+
+# URI as second token (unquoted exe)
+r2: str = _extract_uri("C:\\app.exe myapp://test?a=1")
+if r2 != "myapp://test?a=1":
+    fail("_extract_uri unquoted: expected 'myapp://test?a=1' got '" + r2 + "'")
+
+# No URI (normal argument)
+r3: str = _extract_uri("\"C:\\app.exe\" --verbose")
+if r3 != "":
+    fail("_extract_uri --verbose: expected '' got '" + r3 + "'")
+
+# Multiple args, URI in third position
+r4: str = _extract_uri("app.exe --flag myapp://deep/link")
+if r4 != "myapp://deep/link":
+    fail("_extract_uri third: expected 'myapp://deep/link' got '" + r4 + "'")
+
+# ---------------------------------------------------------------- registry --
+# These tests write and read back state.  Run as the current user.
+
+TEST_SCHEME: str = "tigrdeeplinktest"
+TEST_EXE: str = "C:\\Tigr\\test.exe"
+
+# Clean up from any previous run
+if deeplink_is_registered(TEST_SCHEME):
+    deeplink_unregister(TEST_SCHEME)
+
+if deeplink_is_registered(TEST_SCHEME):
+    fail("is_registered still True after initial unregister")
+
+reg_ok: bool = deeplink_register(TEST_SCHEME, TEST_EXE)
+if not reg_ok:
+    fail("deeplink_register returned False")
+elif not deeplink_is_registered(TEST_SCHEME):
+    fail("is_registered False after register")
+else:
+    deeplink_unregister(TEST_SCHEME)
+    if deeplink_is_registered(TEST_SCHEME):
+        fail("is_registered still True after unregister")
+
+# ---------------------------------------------------------------- from_args --
+# In a plain invocation there is no URI argument.
+uri_at_start: str = deeplink_from_args()
+if uri_at_start.find("://") >= 0:
+    fail("deeplink_from_args in plain run returned '" + uri_at_start + "'")
+
+assert ok
+print("ALL OK")

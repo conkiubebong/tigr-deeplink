@@ -1,0 +1,192 @@
+"""Windows advapi32 backend for deep link URI scheme registration.
+
+Registry layout created for scheme "myapp":
+  HKCU\\Software\\Classes\\myapp                       REG_SZ "URL:myapp"
+  HKCU\\Software\\Classes\\myapp  "URL Protocol"       REG_SZ ""
+  HKCU\\Software\\Classes\\myapp\\shell\\open\\command  REG_SZ "\"C:\\path\\app.exe\" \"%1\""
+
+All public helpers here are prefixed `_win_` and re-exported by __init__.tg.
+"""
+
+import mem
+from win32.text import wide, from_block
+
+# ---------------------------------------------------------------- advapi32 --
+
+@extern("C", dll="advapi32.dll")
+def RegCreateKeyExW(hkey: int, subkey: list[u16], reserved: u32, cls: int, options: u32, sam: u32, sec: int, result: list[int], disposition: list[u32]) -> i32:
+    pass
+
+@extern("C", dll="advapi32.dll")
+def RegSetValueExW(hkey: int, name: list[u16], reserved: u32, type_: u32, data: int, size: u32) -> i32:
+    pass
+
+@extern("C", dll="advapi32.dll")
+def RegDeleteKeyW(hkey: int, subkey: list[u16]) -> i32:
+    pass
+
+@extern("C", dll="advapi32.dll")
+def RegOpenKeyExW(hkey: int, subkey: list[u16], options: u32, sam: u32, result: list[int]) -> i32:
+    pass
+
+@extern("C", dll="advapi32.dll")
+def RegCloseKey(hkey: int) -> i32:
+    pass
+
+# ----------------------------------------------------------------- kernel32 --
+
+@extern("C", dll="kernel32.dll")
+def GetCommandLineW() -> int:
+    pass
+
+# -------------------------------------------------------------- constants --
+
+# HKEY_CURRENT_USER = (HKEY)(ULONG_PTR)((LONG)0x80000001L) — sign-extended on 64-bit
+HKEY_CURRENT_USER: int = -2147483647
+KEY_READ: int = 131097     # 0x20019
+KEY_WRITE: int = 131078    # 0x20006
+REG_SZ: int = 1
+REG_OPTION_NON_VOLATILE: int = 0
+ERROR_SUCCESS: int = 0
+
+# ----------------------------------------------------------------- helpers --
+
+def _create_key(parent: int, path: str) -> int:
+    """RegCreateKeyExW; returns the new handle or 0 on failure."""
+    path_w: list[u16] = wide(path)
+    result: list[int] = [0]
+    disposition: list[u32] = [u32(0)]
+    ret: i32 = RegCreateKeyExW(parent, path_w, u32(0), 0, u32(REG_OPTION_NON_VOLATILE), u32(KEY_WRITE), 0, result, disposition)
+    if int(ret) != ERROR_SUCCESS:
+        return 0
+    return result[0]
+
+
+def _open_key(parent: int, path: str) -> int:
+    """RegOpenKeyExW for reading; returns the handle or 0 when absent."""
+    path_w: list[u16] = wide(path)
+    result: list[int] = [0]
+    ret: i32 = RegOpenKeyExW(parent, path_w, u32(0), u32(KEY_READ), result)
+    if int(ret) != ERROR_SUCCESS:
+        return 0
+    return result[0]
+
+
+def _set_sz(hkey: int, name: str, value: str) -> bool:
+    """Write a REG_SZ string value on an open key; "" name sets the default (Default) value."""
+    name_w: list[u16] = wide(name)
+    val_w: list[u16] = wide(value)
+    # byte count includes the null terminator (each u16 unit = 2 bytes)
+    byte_count: int = len(val_w) * 2
+    block: int = mem.alloc(byte_count + 2)
+    for i in range(len(val_w)):
+        mem.write_u16(block + i * 2, int(val_w[i]))
+    ret: i32 = RegSetValueExW(hkey, name_w, u32(0), u32(REG_SZ), block, u32(byte_count))
+    mem.free(block)
+    return int(ret) == ERROR_SUCCESS
+
+
+def _delete_key(parent: int, path: str) -> None:
+    """RegDeleteKeyW; ignores errors (key may not exist)."""
+    path_w: list[u16] = wide(path)
+    RegDeleteKeyW(parent, path_w)
+
+
+def _extract_uri(cmdline: str) -> str:
+    """Find the first argument containing '://' in a Windows command-line string.
+
+    Skips the first token (the executable path, quoted or unquoted) and scans
+    the remainder for a token that contains '://'.
+    """
+    n: int = len(cmdline)
+    i: int = 0
+    # Skip executable token
+    if i < n and cmdline[i] == '"':
+        i += 1
+        while i < n and cmdline[i] != '"':
+            i += 1
+        if i < n:
+            i += 1
+    else:
+        while i < n and cmdline[i] != ' ' and cmdline[i] != '\t':
+            i += 1
+    # Scan remaining tokens
+    while i < n:
+        # Skip whitespace
+        while i < n and (cmdline[i] == ' ' or cmdline[i] == '\t'):
+            i += 1
+        if i >= n:
+            break
+        # Collect token (handle quotes)
+        token_chars: list[str] = []
+        in_quote: bool = False
+        while i < n:
+            c: str = cmdline[i]
+            if c == '"':
+                in_quote = not in_quote
+            elif not in_quote and (c == ' ' or c == '\t'):
+                break
+            else:
+                token_chars.append(c)
+            i += 1
+        token: str = "".join(token_chars)
+        if token.find("://") >= 0:
+            return token
+    return ""
+
+# ------------------------------------------------------------------ public --
+
+def _win_register(scheme: str, exe_path: str) -> bool:
+    """Register a URI scheme in HKCU\\Software\\Classes.
+
+    Sets:
+      HKCU\\Software\\Classes\\<scheme>                     = "URL:<scheme>"
+      HKCU\\Software\\Classes\\<scheme>\\URL Protocol        = ""
+      HKCU\\Software\\Classes\\<scheme>\\shell\\open\\command = "\"<exe_path>\" \"%1\""
+    """
+    base_path: str = "Software\\Classes\\" + scheme
+    hbase: int = _create_key(HKEY_CURRENT_USER, base_path)
+    if hbase == 0:
+        return False
+    ok: bool = _set_sz(hbase, "", "URL:" + scheme)
+    if ok:
+        ok = _set_sz(hbase, "URL Protocol", "")
+    RegCloseKey(hbase)
+    if not ok:
+        return False
+    cmd_path: str = base_path + "\\shell\\open\\command"
+    hcmd: int = _create_key(HKEY_CURRENT_USER, cmd_path)
+    if hcmd == 0:
+        return False
+    cmd_value: str = "\"" + exe_path + "\" \"%1\""
+    ok2: bool = _set_sz(hcmd, "", cmd_value)
+    RegCloseKey(hcmd)
+    return ok2
+
+
+def _win_unregister(scheme: str) -> None:
+    """Remove the URI scheme registration from HKCU\\Software\\Classes (deepest key first)."""
+    base: str = "Software\\Classes\\" + scheme
+    _delete_key(HKEY_CURRENT_USER, base + "\\shell\\open\\command")
+    _delete_key(HKEY_CURRENT_USER, base + "\\shell\\open")
+    _delete_key(HKEY_CURRENT_USER, base + "\\shell")
+    _delete_key(HKEY_CURRENT_USER, base)
+
+
+def _win_is_registered(scheme: str) -> bool:
+    """True when HKCU\\Software\\Classes\\<scheme>\\shell\\open\\command exists."""
+    path: str = "Software\\Classes\\" + scheme + "\\shell\\open\\command"
+    h: int = _open_key(HKEY_CURRENT_USER, path)
+    if h == 0:
+        return False
+    RegCloseKey(h)
+    return True
+
+
+def _win_from_args() -> str:
+    """Return the deep link URI from the Windows command line, or "" when absent."""
+    ptr: int = GetCommandLineW()
+    if ptr == 0:
+        return ""
+    cmdline: str = from_block(ptr, 32767)
+    return _extract_uri(cmdline)

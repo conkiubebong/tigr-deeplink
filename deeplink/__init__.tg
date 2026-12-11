@@ -1,0 +1,52 @@
+"""tigr-deeplink: register URI schemes and receive deep links.
+
+Platform support
+----------------
+Windows x64  — `import deeplink` (this module) calls advapi32.dll to write to
+               HKCU\\Software\\Classes and reads the URI from the Windows command
+               line via GetCommandLineW.
+Linux x64    — `import deeplink_linux` (a separate top-level import) writes a
+               .desktop file and calls xdg-mime via libc popen/system.
+
+Public API (Windows — import deeplink)
+---------------------------------------
+deeplink_register(scheme, exe_path) -> bool
+    Register `scheme://` so the OS launches `exe_path` with the URI as the
+    first argument.  Returns True on success.
+
+deeplink_unregister(scheme)
+    Remove the registration.
+
+deeplink_is_registered(scheme) -> bool
+    True when the scheme is registered for the current user.
+
+deeplink_from_args() -> str
+    Return the URI the process was launched with, or "".
+    Scans the Windows command line for the first token containing "://".
+
+Linux — import deeplink_linux
+------------------------------
+    from deeplink_linux import (
+        deeplink_register, deeplink_unregister,
+        deeplink_is_registered, deeplink_from_args,
+    )
+
+Example (Windows)
+-----------------
+    import deeplink
+
+    deeplink.deeplink_register("myapp", "C:\\\\MyApp\\\\myapp.exe")
+
+    uri = deeplink.deeplink_from_args()
+    if uri != "":
+        print("launched via: " + uri)
+"""
+
+VERSION: str = "0.1.0"
+
+from deeplink.deeplink_win import (
+    _win_register as deeplink_register,
+    _win_unregister as deeplink_unregister,
+    _win_is_registered as deeplink_is_registered,
+    _win_from_args as deeplink_from_args,
+)

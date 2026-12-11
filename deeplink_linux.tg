@@ -1,0 +1,184 @@
+"""tigr-deeplink Linux backend: xdg-mime / .desktop file handler registration.
+
+On Linux, import this module directly:
+
+    from deeplink_linux import (
+        deeplink_register, deeplink_unregister,
+        deeplink_is_registered, deeplink_from_args,
+    )
+
+Strategy
+--------
+Register:
+  1. Write ~/.local/share/applications/<scheme>-uri-handler.desktop
+  2. xdg-mime default <scheme>-uri-handler.desktop x-scheme-handler/<scheme>
+  3. update-desktop-database ~/.local/share/applications  (best-effort)
+
+Unregister:
+  1. Delete the .desktop file
+  2. update-desktop-database  (best-effort)
+
+The module spawns helper commands via libc popen/system; it silently no-ops
+when the helpers are absent (sandboxed environments, containers without xdg).
+
+Ported from the URI scheme registration pattern used by tauri-plugin-deep-link
+(MIT / Apache-2.0, https://github.com/tauri-apps/tauri-plugin-deep-link).
+"""
+
+import mem
+import sys
+
+# ------------------------------------------------------------------- libc --
+
+@extern("C", lib="libc.so.6")
+def popen(command: int, mode: int) -> int:
+    pass
+
+@extern("C", lib="libc.so.6")
+def pclose(stream: int) -> i32:
+    pass
+
+@extern("C", lib="libc.so.6")
+def fread(buf: int, size: u64, count: u64, stream: int) -> u64:
+    pass
+
+@extern("C", lib="libc.so.6")
+def feof(stream: int) -> i32:
+    pass
+
+@extern("C", lib="libc.so.6")
+def system(command: int) -> i32:
+    pass
+
+@extern("C", lib="libc.so.6")
+def getenv(name: int) -> int:
+    pass
+
+# ----------------------------------------------------------------- helpers --
+
+def _c_str(text: str) -> int:
+    """Allocate a null-terminated C string; caller must mem.free."""
+    encoded: list[u8] = text.encode_utf8z()
+    n: int = len(encoded)
+    block: int = mem.alloc(n + 1)
+    for i in range(n):
+        mem.write_u8(block + i, int(encoded[i]))
+    return block
+
+
+def _read_c_str(ptr: int, limit: int) -> str:
+    """Read a null-terminated C string from a raw pointer."""
+    chars: list[str] = []
+    k: int = 0
+    while k < limit:
+        b: int = mem.read_u8(ptr + k)
+        if b == 0:
+            break
+        chars.append(chr(b))
+        k += 1
+    return "".join(chars)
+
+
+def _run_silent(cmd: str) -> None:
+    full: str = cmd + " >/dev/null 2>&1"
+    cptr: int = _c_str(full)
+    system(cptr)
+    mem.free(cptr)
+
+
+def _run_read(cmd: str) -> str:
+    cptr: int = _c_str(cmd)
+    mptr: int = _c_str("r")
+    fp: int = popen(cptr, mptr)
+    mem.free(cptr)
+    mem.free(mptr)
+    if fp == 0:
+        return ""
+    buf: int = mem.alloc(4097)
+    total: int = 0
+    more: bool = True
+    while more and total < 4096:
+        got: int = int(fread(buf + total, u64(1), u64(4096 - total), fp))
+        if got > 0:
+            total += got
+        if int(feof(fp)) != 0:
+            more = False
+        if got == 0:
+            more = False
+    pclose(fp)
+    out: str = _read_c_str(buf, total)
+    mem.free(buf)
+    return out
+
+
+def _home_dir() -> str:
+    name: int = _c_str("HOME")
+    ptr: int = getenv(name)
+    mem.free(name)
+    if ptr == 0:
+        return "/tmp"
+    return _read_c_str(ptr, 4096)
+
+
+def _apps_dir() -> str:
+    return _home_dir() + "/.local/share/applications"
+
+
+def _desktop_path(scheme: str) -> str:
+    return _apps_dir() + "/" + scheme + "-uri-handler.desktop"
+
+
+def _write_desktop(scheme: str, exe_path: str) -> bool:
+    apps: str = _apps_dir()
+    _run_silent("mkdir -p " + apps)
+    content: str = "[Desktop Entry]\nType=Application\nName=" + scheme + " URI handler\nExec=" + exe_path + " %u\nMimeType=x-scheme-handler/" + scheme + ";\nNoDisplay=true\n"
+    path: str = _desktop_path(scheme)
+    cmd: str = "printf '%s' " + "'" + content + "'" + " > " + "'" + path + "'"
+    cptr: int = _c_str(cmd)
+    ret: i32 = system(cptr)
+    mem.free(cptr)
+    return int(ret) == 0
+
+# ------------------------------------------------------------------ public --
+
+def deeplink_register(scheme: str, exe_path: str) -> bool:
+    """Write a .desktop file and register the URI scheme via xdg-mime.
+
+    Returns True on success.  Silently no-ops when xdg-mime is absent.
+    """
+    if not _write_desktop(scheme, exe_path):
+        return False
+    apps: str = _apps_dir()
+    desktop_name: str = scheme + "-uri-handler.desktop"
+    _run_silent("xdg-mime default " + desktop_name + " x-scheme-handler/" + scheme)
+    _run_silent("update-desktop-database " + apps)
+    return True
+
+
+def deeplink_unregister(scheme: str) -> None:
+    """Delete the .desktop file and refresh the MIME database."""
+    path: str = _desktop_path(scheme)
+    _run_silent("rm -f " + "'" + path + "'")
+    _run_silent("update-desktop-database " + _apps_dir())
+
+
+def deeplink_is_registered(scheme: str) -> bool:
+    """True when xdg-mime reports a handler for x-scheme-handler/<scheme>."""
+    result: str = _run_read("xdg-mime query default x-scheme-handler/" + scheme + " 2>/dev/null")
+    trimmed: str = result.strip()
+    if trimmed == "":
+        return False
+    expected: str = scheme + "-uri-handler.desktop"
+    return trimmed == expected
+
+
+def deeplink_from_args() -> str:
+    """Return the first argument containing '://', or "" when absent."""
+    args: list[str] = sys.argv
+    n: int = len(args)
+    i: int = 1
+    while i < n:
+        if args[i].find("://") >= 0:
+            return args[i]
+        i += 1
+    return ""

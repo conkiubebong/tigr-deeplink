@@ -4,7 +4,8 @@
   "latest": "",
   "versions": {},
   "imports": [
-    "deeplink"
+    "deeplink",
+    "deeplink_linux"
   ],
   "verified_targets": []
 }

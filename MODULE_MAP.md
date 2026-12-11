@@ -2,13 +2,32 @@
 
 ## Capabilities
 
-Distribution `tigr-deeplink` exposes `import deeplink`.
+Distribution `tigr-deeplink` exposes two import names:
 
-| Capability | Public API | Verified targets |
+| Import | Platform | Description |
 | --- | --- | --- |
+| `deeplink` | Windows x64 | Full public API backed by advapi32.dll + kernel32.dll |
+| `deeplink_linux` | Linux x64 | Full public API backed by libc popen/system + xdg-mime |
+
+| Capability | Public API |
+| --- | --- |
+| Register URI scheme | `deeplink_register(scheme, exe_path) -> bool` |
+| Unregister URI scheme | `deeplink_unregister(scheme)` |
+| Check registration | `deeplink_is_registered(scheme) -> bool` |
+| Read URI from argv | `deeplink_from_args() -> str` |
 
 ## Source ownership
 
+| File | Platform | Responsibility |
+| --- | --- | --- |
+| `deeplink/__init__.tg` | Windows | Public API; re-exports from `deeplink_win.tg` |
+| `deeplink/deeplink_win.tg` | Windows | advapi32.dll registry ops, kernel32.dll GetCommandLineW |
+| `deeplink_linux.tg` | Linux | libc popen/system, xdg-mime, .desktop file I/O |
+
 ## Dependencies
 
-- No import edges found.
+| Import | Used in | Version |
+| --- | --- | --- |
+| `win32.text` | `deeplink/deeplink_win.tg` | tigr-win32 v0.1.0 |
+
+The Linux backend (`deeplink_linux.tg`) uses `libc.so.6` directly with no other module dependencies.
