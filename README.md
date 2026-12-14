@@ -1,6 +1,8 @@
 # tigr-deeplink
 
-Register custom URI schemes (deep links) and read the launch URI from the command line. Uses the Windows Registry (HKCU\Software\Classes) on Windows x64 and an XDG `.desktop` file with `xdg-mime` on Linux x64.
+Register custom URI schemes (deep links) for the current user and read the URI your program was launched with.
+
+Windows x64 works and is the verified target. The Linux backend does not compile with daomai 0.2.7; see [Linux](deeplink/docs/platforms/linux.md). Android is not supported.
 
 ## Install
 
@@ -8,45 +10,29 @@ Register custom URI schemes (deep links) and read the launch URI from the comman
 daomai install tigr-deeplink
 ```
 
-## Quick start
+The dependency `tigr-win32` is listed in `update.json`.
+
+## Quick start (Windows)
 
 ```tigr
 import deeplink
-import platform
 
-exe: str = "C:\\MyApp\\myapp.exe"
-if platform.name() != "windows":
-    exe = "/usr/local/bin/myapp"
-
-deeplink.deeplink_register("myapp", exe)
-
-# At startup, check if launched via a deep link
 uri: str = deeplink.deeplink_from_args()
 if uri != "":
     print("launched via: " + uri)
+elif deeplink.deeplink_register("myapp", "C:\\MyApp\\myapp.exe"):
+    print("registered myapp://")
 ```
 
-## API
+## Imports
 
-### `deeplink_register(scheme: str, exe_path: str) -> bool`
-Register `scheme://` so the OS launches `exe_path` with the URI as the first argument. Returns `True` on success.
+| Import | Platform | Documentation |
+| --- | --- | --- |
+| `deeplink` | Windows x64 | [Usage](deeplink/docs/usage.md), [Windows details](deeplink/docs/platforms/windows.md) |
+| `deeplink_linux` | Linux x64 (currently does not compile) | [Linux](deeplink/docs/platforms/linux.md) |
 
-### `deeplink_unregister(scheme: str) -> None`
-Remove the URI scheme registration. No-op when the scheme is not registered.
-
-### `deeplink_is_registered(scheme: str) -> bool`
-Return `True` when `scheme://` is currently registered for the current user.
-
-### `deeplink_from_args() -> str`
-Return the deep link URI the process was launched with (the first command-line argument that contains `"://"`), or `""` when the process was not launched via a deep link. Call once at startup.
-
-## Platform support
-
-| Platform | Status |
-|----------|--------|
-| Windows x64 | ✅ |
-| Linux x64 | ✅ |
-| Android ARM64 | ❌ |
+All documentation: [deeplink/docs](deeplink/docs/README.md).
 
 ## License
-MIT or Apache-2.0 — see LICENSE files.
+
+[MIT](deeplink/LICENSE-MIT) or [Apache-2.0](deeplink/LICENSE-APACHE).
