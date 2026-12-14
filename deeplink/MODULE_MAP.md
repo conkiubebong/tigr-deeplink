@@ -7,7 +7,7 @@ Distribution `tigr-deeplink` exposes two import names:
 | Import | Platform | Description |
 | --- | --- | --- |
 | `deeplink` | Windows x64 | Full public API backed by advapi32.dll + kernel32.dll |
-| `deeplink_linux` | Linux x64 | Same function names over libc popen/system + xdg-mime; does not compile with daomai 0.2.7 |
+| `deeplink_linux` | Linux x64 | Same function names over libc popen/system + xdg-mime |
 
 | Capability | Public API |
 | --- | --- |

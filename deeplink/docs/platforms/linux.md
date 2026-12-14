@@ -1,23 +1,36 @@
 # Linux
 
-**The `deeplink_linux` import does not work at present.** A program that imports it does not build with daomai 0.2.7:
+```tigr
+from deeplink_linux import deeplink_register, deeplink_from_args
 
-```text
-deeplink_linux/__init__.tg:33: malformed `@extern`: expected C with dll= and/or name=, or indirect=True
+uri: str = deeplink_from_args()
+if uri != "":
+    print("launched via: " + uri)
+elif deeplink_register("myapp", "/opt/myapp/myapp"):
+    print("registered myapp://")
 ```
 
-The source declares its `libc.so.6` functions with `lib=`, and the compiler accepts `dll=` only.
-
-A second problem is in `deeplink_from_args`: it starts at the second entry of `sys.argv`, but with daomai 0.2.7 the first entry is already the first argument. A URI passed as the only argument, which is what the generated `.desktop` file does, is not returned.
-
-## Intended behavior
-
-The import has the same four function names as [`deeplink`](../usage.md#api). This is what the source is written to do:
+The import has the same four function names as [`deeplink`](../usage.md#api).
 
 - `deeplink_register` writes `~/.local/share/applications/<scheme>-uri-handler.desktop`, then runs `xdg-mime default` and `update-desktop-database`. It returns `True` when the file was written, even if these two commands are missing.
 - `deeplink_is_registered` is `True` when `xdg-mime query default x-scheme-handler/<scheme>` names that file.
 - `deeplink_unregister` deletes the file and runs `update-desktop-database`.
 
-The values are placed into shell commands and the `.desktop` file without escaping. A scheme or path with quotes, spaces or shell characters can break registration or run other commands.
+## Arguments
+
+- The scheme must be a letter followed by letters, digits, `+`, `-` or `.`.
+- `exe_path` is one program path. Arguments cannot be added to it: `"/usr/bin/python3 /opt/app.py"` is read as a single file name with a space. Register a launcher script instead.
+- A path that is empty or contains `=` or a control character (such as a line break) is refused.
+- A path that contains `%` is written as the Desktop Entry specification says, but GLib-based desktops do not load such a file. Avoid `%` in the path.
+
+A refused scheme or path makes `deeplink_register` return `False` and change nothing. `deeplink_unregister` and `deeplink_is_registered` do nothing and return `False` for a refused scheme.
+
+## Releases up to v0.1.5
+
+`deeplink_linux` in these releases does not build with daomai 0.2.7. Do not repair that by hand: the scheme and the path were put into shell commands without escaping, so they could run other commands, and `deeplink_from_args` missed a URI passed as the only argument.
+
+## Tests
+
+`tests/run_tests_linux.ps1` builds the tests on Windows and runs them under WSL. They cover Debian without a desktop session, so opening a link from a browser in a GNOME or KDE session is not tested.
 
 Back to [documentation index](../README.md).

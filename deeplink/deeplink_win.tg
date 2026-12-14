@@ -51,6 +51,39 @@ ERROR_SUCCESS: int = 0
 
 # ----------------------------------------------------------------- helpers --
 
+def _valid_scheme(scheme: str) -> bool:
+    """RFC 3986 scheme: a letter, then letters, digits, "+", "-" or ".".
+
+    Anything else is refused: "\\" would address another registry key.
+    """
+    first: bool = True
+    for c in scheme:
+        o: int = ord(c)
+        letter: bool = (o >= 65 and o <= 90) or (o >= 97 and o <= 122)
+        other: bool = (o >= 48 and o <= 57) or c == "+" or c == "-" or c == "."
+        if not (letter or (other and not first)):
+            return False
+        first = False
+    return not first
+
+
+def _valid_exe_path(path: str) -> bool:
+    """True when `path` can be written as "<path>" in a shell\\open\\command value.
+
+    A '"' would end the quoting and add arguments; "%1", "%L", "%*" and the like
+    are replaced by the shell, so the URI would become part of the path.
+    """
+    percent: bool = False
+    for c in path:
+        o: int = ord(c)
+        if o < 32 or c == "\"":
+            return False
+        if percent and ((o >= 48 and o <= 57) or (o >= 65 and o <= 90) or (o >= 97 and o <= 122) or c == "*" or c == "~"):
+            return False
+        percent = c == "%"
+    return path != ""
+
+
 def _create_key(parent: int, path: str) -> int:
     """RegCreateKeyExW; returns the new handle or 0 on failure."""
     path_w: list[u16] = wide(path)
@@ -143,7 +176,11 @@ def _win_register(scheme: str, exe_path: str) -> bool:
       HKCU\\Software\\Classes\\<scheme>                     = "URL:<scheme>"
       HKCU\\Software\\Classes\\<scheme>\\URL Protocol        = ""
       HKCU\\Software\\Classes\\<scheme>\\shell\\open\\command = "\"<exe_path>\" \"%1\""
+
+    Returns False, writing nothing, for an invalid scheme or exe_path.
     """
+    if not _valid_scheme(scheme) or not _valid_exe_path(exe_path):
+        return False
     base_path: str = "Software\\Classes\\" + scheme
     hbase: int = _create_key(HKEY_CURRENT_USER, base_path)
     if hbase == 0:
@@ -166,6 +203,8 @@ def _win_register(scheme: str, exe_path: str) -> bool:
 
 def _win_unregister(scheme: str) -> None:
     """Remove the URI scheme registration from HKCU\\Software\\Classes (deepest key first)."""
+    if not _valid_scheme(scheme):
+        return
     base: str = "Software\\Classes\\" + scheme
     _delete_key(HKEY_CURRENT_USER, base + "\\shell\\open\\command")
     _delete_key(HKEY_CURRENT_USER, base + "\\shell\\open")
@@ -175,6 +214,8 @@ def _win_unregister(scheme: str) -> None:
 
 def _win_is_registered(scheme: str) -> bool:
     """True when HKCU\\Software\\Classes\\<scheme>\\shell\\open\\command exists."""
+    if not _valid_scheme(scheme):
+        return False
     path: str = "Software\\Classes\\" + scheme + "\\shell\\open\\command"
     h: int = _open_key(HKEY_CURRENT_USER, path)
     if h == 0:

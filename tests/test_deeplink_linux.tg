@@ -1,0 +1,107 @@
+# Tests for deeplink_linux (Linux x64). Run through tests/run_tests_linux.ps1, which
+# gives a throwaway HOME (with a space, a quote and "$(...)" in its name), a
+# stand-in xdg-mime, and an empty working directory.  Every injection attempt
+# below would create a file named PWN* in that directory.
+#
+# With EXPECT_URI set, only deeplink_from_args is checked.
+
+from deeplink_linux import deeplink_register, deeplink_unregister, deeplink_is_registered, deeplink_from_args
+from deeplink_linux import _c_str, _read_c_str, _home_dir, _run_read, getenv
+
+ok: bool = True
+
+def fail(msg: str) -> None:
+    global ok
+    print("FAIL: " + msg)
+    ok = False
+
+
+def env(name: str) -> str:
+    n: int = _c_str(name)
+    p: int = getenv(n)
+    if p == 0:
+        return ""
+    return _read_c_str(p, 4096)
+
+
+def desktop(scheme: str) -> str:
+    # HOME has a quote in it, so the shell reads it from the environment.
+    return _run_read("cat \"$HOME/.local/share/applications/" + scheme + "-uri-handler.desktop\" 2>/dev/null")
+
+
+def exec_line(scheme: str) -> str:
+    for line in desktop(scheme).split("\n"):
+        if line.startswith("Exec="):
+            return line
+    return ""
+
+
+def check_exec(exe: str, expected: str) -> None:
+    if not deeplink_register("tigrexec", exe):
+        fail("register returned False for path " + exe)
+    elif exec_line("tigrexec") != expected:
+        fail("Exec for " + exe + ": expected " + expected + " got " + exec_line("tigrexec"))
+    deeplink_unregister("tigrexec")
+
+
+def main_tests() -> None:
+    # ------------------------------------------------ hostile or invalid scheme
+    bad: list[str] = [
+        "x;touch PWN_semi;", "x$(touch PWN_subst)", "x`touch PWN_tick`",
+        "a';touch PWN_quote;'", "a|touch PWN_pipe", "a b", "a\nb", "../a",
+        "a/b", "a\\b", "", "1abc", "-a", "a_b",
+    ]
+    for s in bad:
+        if deeplink_register(s, "/usr/bin/true"):
+            fail("register accepted scheme <" + s + ">")
+        if deeplink_is_registered(s):
+            fail("is_registered True for scheme <" + s + ">")
+        deeplink_unregister(s)
+
+    # ---------------------------------------------------------- normal use
+    scheme: str = "tigr+deep-link.test1"
+    if deeplink_is_registered(scheme):
+        fail("registered before register")
+    if not deeplink_register(scheme, "/usr/bin/true"):
+        fail("register returned False")
+    want: str = "[Desktop Entry]\nType=Application\nName=" + scheme + " URI handler\nExec=/usr/bin/true %u\nMimeType=x-scheme-handler/" + scheme + ";\nNoDisplay=true\n"
+    if desktop(scheme) != want:
+        fail("desktop file differs: " + desktop(scheme))
+    if not deeplink_is_registered(scheme):
+        fail("is_registered False after register")
+    deeplink_unregister(scheme)
+    if deeplink_is_registered(scheme):
+        fail("is_registered True after unregister")
+    if desktop(scheme) != "":
+        fail("desktop file left after unregister")
+
+    # ------------------------------------------------------- hostile exe_path
+    check_exec("/opt/a';touch PWN_path;'", "Exec=\"/opt/a';touch PWN_path;'\" %u")
+    check_exec("/opt/My App/app", "Exec=\"/opt/My App/app\" %u")
+    check_exec("/opt/$(touch PWN_exec)/a", "Exec=\"/opt/\\\\$(touch PWN_exec)/a\" %u")
+    check_exec("/opt/q\"t`k/a", "Exec=\"/opt/q\\\\\"t\\\\`k/a\" %u")
+    check_exec("/opt/back\\slash", "Exec=\"/opt/back\\\\\\\\slash\" %u")
+    check_exec("/opt/100%/a", "Exec=/opt/100%%/a %u")
+    # A line break would add keys to the .desktop file; "=" is not allowed in Exec.
+    refused: list[str] = ["/usr/bin/true\nExec=/bin/evil", "/opt/a\tb", "/opt/a=b", ""]
+    for p in refused:
+        if deeplink_register("tigrexec", p):
+            fail("register accepted path <" + p + ">")
+        if desktop("tigrexec") != "":
+            fail("desktop file written for path <" + p + ">")
+
+    # Left registered: run_tests_linux.sh launches it through GLib.
+    if not deeplink_register("tigrlaunch", env("RECORDER")):
+        fail("register returned False for the recorder path")
+
+
+expect: str = env("EXPECT_URI")
+if expect != "":
+    got: str = deeplink_from_args()
+    if got != expect:
+        fail("deeplink_from_args: expected '" + expect + "' got '" + got + "'")
+else:
+    main_tests()
+
+assert ok
+print("ALL OK")

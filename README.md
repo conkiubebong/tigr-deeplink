@@ -2,7 +2,9 @@
 
 Register custom URI schemes (deep links) for the current user and read the URI your program was launched with.
 
-Windows x64 works and is the verified target. The Linux backend does not compile with daomai 0.2.7; see [Linux](deeplink/docs/platforms/linux.md). Android is not supported.
+Windows x64 is the verified target. The Linux backend is tested under WSL2 Debian; see [Linux](deeplink/docs/platforms/linux.md). Android is not supported.
+
+Releases up to v0.1.5 do not check the scheme or the program path. The fix is on `main` and not yet released. With those releases, pass only fixed values that you choose.
 
 ## Install
 
@@ -29,7 +31,7 @@ elif deeplink.deeplink_register("myapp", "C:\\MyApp\\myapp.exe"):
 | Import | Platform | Documentation |
 | --- | --- | --- |
 | `deeplink` | Windows x64 | [Usage](deeplink/docs/usage.md), [Windows details](deeplink/docs/platforms/windows.md) |
-| `deeplink_linux` | Linux x64 (currently does not compile) | [Linux](deeplink/docs/platforms/linux.md) |
+| `deeplink_linux` | Linux x64 | [Linux](deeplink/docs/platforms/linux.md) |
 
 All documentation: [deeplink/docs](deeplink/docs/README.md).
 

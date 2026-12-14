@@ -21,6 +21,8 @@ All keys are under `HKCU\Software\Classes`, so only the current user is affected
 
 An option such as `--server=https://example.com` also contains `://` and is returned if it comes first.
 
+Windows puts the URI into `"%1"` as it is. A caller that does not percent-encode a `"` in the URI can end the quoting and add arguments to your command line. This module cannot prevent that, so do not let other command-line options of a registered program do anything dangerous.
+
 ## Do not use this import on Linux
 
 A program that imports `deeplink` can be built for a Linux target, but the functions call Windows DLLs. The Linux import is described in [Linux](linux.md).

@@ -71,6 +71,44 @@ else:
     if deeplink_is_registered(TEST_SCHEME):
         fail("is_registered still True after unregister")
 
+# --------------------------------------------------------------- injection --
+# A scheme with "\" would address another registry key; a path with '"' would
+# end the quoted program name and add arguments of its own.  All names stay
+# under the test scheme, so a regression touches no other program's keys.
+
+bad_schemes: list[str] = [
+    TEST_SCHEME + "\\sub", TEST_SCHEME + " x", TEST_SCHEME + "\"x",
+    TEST_SCHEME + "/x", TEST_SCHEME + "_x",
+]
+for s in bad_schemes:
+    if deeplink_register(s, TEST_EXE):
+        fail("register accepted scheme <" + s + ">")
+        deeplink_unregister(s)
+    if deeplink_is_registered(s):
+        fail("is_registered True for scheme <" + s + ">")
+
+bad_paths: list[str] = [
+    "C:\\Tigr\\a.exe\" --evil \"", "C:\\Tigr\\%1.exe", "C:\\Tigr\\%L\\a.exe",
+    "C:\\Tigr\\a.exe\nb", "",
+]
+for p in bad_paths:
+    if deeplink_register(TEST_SCHEME, p):
+        fail("register accepted path <" + p + ">")
+    deeplink_unregister(TEST_SCHEME)
+
+# Characters that are fine in a Windows path stay accepted.
+if not deeplink_register(TEST_SCHEME, "C:\\Program Files (x86)\\100% & co\\a'b.exe"):
+    fail("register refused an ordinary path")
+deeplink_unregister(TEST_SCHEME)
+
+# unregister with a "\" scheme must not reach into another scheme's keys
+if deeplink_register(TEST_SCHEME, TEST_EXE):
+    deeplink_unregister(TEST_SCHEME + "\\shell\\open")
+    deeplink_unregister(TEST_SCHEME + "\\shell")
+    if not deeplink_is_registered(TEST_SCHEME):
+        fail("unregister of a subkey path removed keys of another scheme")
+    deeplink_unregister(TEST_SCHEME)
+
 # ---------------------------------------------------------------- from_args --
 # In a plain invocation there is no URI argument.
 uri_at_start: str = deeplink_from_args()

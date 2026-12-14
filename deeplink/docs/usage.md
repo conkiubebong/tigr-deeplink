@@ -1,6 +1,6 @@
 # Usage
 
-The examples on this page are for Windows. For Linux, read [Linux](platforms/linux.md) first.
+The examples on this page are for Windows. For Linux, see [Linux](platforms/linux.md).
 
 ## Register a scheme
 
@@ -51,6 +51,10 @@ Any program or web page can open a link with your scheme, so treat the URI as un
 
 The `deeplink` import also has the constant `VERSION`. Its value is `"0.1.0"` and does not follow the release number.
 
-The module does not check the scheme name. Pass a fixed name that you choose, never text from a user or a file.
+A scheme is a letter followed by letters, digits, `+`, `-` or `.`. Other names, including names with `_`, are refused: `deeplink_register` returns `False`, `deeplink_is_registered` returns `False` and `deeplink_unregister` does nothing.
+
+`deeplink_register` also refuses an `exe_path` that is empty or contains a control character or, on Windows, a `"` or a `%` followed by a letter, a digit, `*` or `~`. For Linux paths, see [Linux](platforms/linux.md#arguments).
+
+Releases up to v0.1.5 make none of these checks.
 
 See also: [Windows details](platforms/windows.md).

@@ -20,6 +20,8 @@ Unregister:
 
 The module spawns helper commands via libc popen/system; it silently no-ops
 when the helpers are absent (sandboxed environments, containers without xdg).
+Those commands go through the shell, so every value in them is either a scheme
+that passed _valid_scheme or is quoted with _sh_quote.
 
 Ported from the URI scheme registration pattern used by tauri-plugin-deep-link
 (MIT / Apache-2.0, https://github.com/tauri-apps/tauri-plugin-deep-link).
@@ -30,27 +32,27 @@ import sys
 
 # ------------------------------------------------------------------- libc --
 
-@extern("C", lib="libc.so.6")
+@extern("C", dll="libc.so.6")
 def popen(command: int, mode: int) -> int:
     pass
 
-@extern("C", lib="libc.so.6")
+@extern("C", dll="libc.so.6")
 def pclose(stream: int) -> i32:
     pass
 
-@extern("C", lib="libc.so.6")
+@extern("C", dll="libc.so.6")
 def fread(buf: int, size: u64, count: u64, stream: int) -> u64:
     pass
 
-@extern("C", lib="libc.so.6")
+@extern("C", dll="libc.so.6")
 def feof(stream: int) -> i32:
     pass
 
-@extern("C", lib="libc.so.6")
+@extern("C", dll="libc.so.6")
 def system(command: int) -> i32:
     pass
 
-@extern("C", lib="libc.so.6")
+@extern("C", dll="libc.so.6")
 def getenv(name: int) -> int:
     pass
 
@@ -77,6 +79,49 @@ def _read_c_str(ptr: int, limit: int) -> str:
         chars.append(chr(b))
         k += 1
     return "".join(chars)
+
+
+def _valid_scheme(scheme: str) -> bool:
+    """RFC 3986 scheme: a letter, then letters, digits, "+", "-" or "."."""
+    first: bool = True
+    for c in scheme:
+        o: int = ord(c)
+        letter: bool = (o >= 65 and o <= 90) or (o >= 97 and o <= 122)
+        other: bool = (o >= 48 and o <= 57) or c == "+" or c == "-" or c == "."
+        if not (letter or (other and not first)):
+            return False
+        first = False
+    return not first
+
+
+def _sh_quote(text: str) -> str:
+    """One shell word holding `text` literally."""
+    return "'" + text.replace("'", "'\\''") + "'"
+
+
+def _exec_arg(path: str) -> str:
+    """The program path as written on the Exec= line, or "" when it cannot be.
+
+    Desktop Entry rules: "%" is doubled; a path with reserved characters is put
+    in double quotes with `"`, "`", "$" and "\\" escaped, and then every
+    backslash is doubled once more because Exec is a string value.
+    """
+    reserved: str = " \"'\\<>~|&;$*?#()`"
+    quote: bool = False
+    chars: list[str] = []
+    for c in path:
+        o: int = ord(c)
+        if o < 32 or o == 127 or c == "=":
+            return ""
+        if reserved.find(c) >= 0:
+            quote = True
+        if c == "\"" or c == "`" or c == "$" or c == "\\":
+            chars.append("\\")
+        chars.append(c)
+    arg: str = "".join(chars).replace("\\", "\\\\").replace("%", "%%")
+    if quote:
+        return "\"" + arg + "\""
+    return arg
 
 
 def _run_silent(cmd: str) -> None:
@@ -129,11 +174,14 @@ def _desktop_path(scheme: str) -> str:
 
 
 def _write_desktop(scheme: str, exe_path: str) -> bool:
+    program: str = _exec_arg(exe_path)
+    if program == "":
+        return False
     apps: str = _apps_dir()
-    _run_silent("mkdir -p " + apps)
-    content: str = "[Desktop Entry]\nType=Application\nName=" + scheme + " URI handler\nExec=" + exe_path + " %u\nMimeType=x-scheme-handler/" + scheme + ";\nNoDisplay=true\n"
+    _run_silent("mkdir -p " + _sh_quote(apps))
+    content: str = "[Desktop Entry]\nType=Application\nName=" + scheme + " URI handler\nExec=" + program + " %u\nMimeType=x-scheme-handler/" + scheme + ";\nNoDisplay=true\n"
     path: str = _desktop_path(scheme)
-    cmd: str = "printf '%s' " + "'" + content + "'" + " > " + "'" + path + "'"
+    cmd: str = "printf '%s' " + _sh_quote(content) + " > " + _sh_quote(path)
     cptr: int = _c_str(cmd)
     ret: i32 = system(cptr)
     mem.free(cptr)
@@ -144,26 +192,32 @@ def _write_desktop(scheme: str, exe_path: str) -> bool:
 def deeplink_register(scheme: str, exe_path: str) -> bool:
     """Write a .desktop file and register the URI scheme via xdg-mime.
 
-    Returns True on success.  Silently no-ops when xdg-mime is absent.
+    `exe_path` is one program path, without arguments.  Returns True on success,
+    False (and changes nothing) for an invalid scheme or a path that cannot go
+    in a .desktop file.  Silently no-ops when xdg-mime is absent.
     """
-    if not _write_desktop(scheme, exe_path):
+    if not _valid_scheme(scheme) or not _write_desktop(scheme, exe_path):
         return False
     apps: str = _apps_dir()
     desktop_name: str = scheme + "-uri-handler.desktop"
     _run_silent("xdg-mime default " + desktop_name + " x-scheme-handler/" + scheme)
-    _run_silent("update-desktop-database " + apps)
+    _run_silent("update-desktop-database " + _sh_quote(apps))
     return True
 
 
 def deeplink_unregister(scheme: str) -> None:
     """Delete the .desktop file and refresh the MIME database."""
+    if not _valid_scheme(scheme):
+        return
     path: str = _desktop_path(scheme)
-    _run_silent("rm -f " + "'" + path + "'")
-    _run_silent("update-desktop-database " + _apps_dir())
+    _run_silent("rm -f " + _sh_quote(path))
+    _run_silent("update-desktop-database " + _sh_quote(_apps_dir()))
 
 
 def deeplink_is_registered(scheme: str) -> bool:
     """True when xdg-mime reports a handler for x-scheme-handler/<scheme>."""
+    if not _valid_scheme(scheme):
+        return False
     result: str = _run_read("xdg-mime query default x-scheme-handler/" + scheme + " 2>/dev/null")
     trimmed: str = result.strip()
     if trimmed == "":
@@ -176,7 +230,8 @@ def deeplink_from_args() -> str:
     """Return the first argument containing '://', or "" when absent."""
     args: list[str] = sys.argv
     n: int = len(args)
-    i: int = 1
+    # sys.argv has no program name here: the first entry is the first argument.
+    i: int = 0
     while i < n:
         if args[i].find("://") >= 0:
             return args[i]
