@@ -1,7 +1,7 @@
 {
   "name": "tigr_deeplink",
   "description": "Register URI schemes and receive deep links: Windows Registry backend (advapi32), Linux xdg-mime / .desktop backend, read the URI from command-line arguments.",
-  "latest": "v0.1.5",
+  "latest": "v0.2.0",
   "versions": {
     "v0.1.0": {
       "url": "https://github.com/conkiubebong/tigr-deeplink/releases/download/v0.1.0/tigr-deeplink-v0.1.0.zip",
@@ -49,6 +49,14 @@
       "date": "2026-12-12",
       "dependencies": {
         "tigr-win32": "v0.1.0"
+      }
+    },
+    "v0.2.0": {
+      "url": "https://github.com/conkiubebong/tigr_deeplink/releases/download/v0.2.0/tigr_deeplink-v0.2.0.zip",
+      "sha256": "dddc25d2dd72a9739cb80a067541e03626e85ed0a6827abdaf58f43f756aee6c",
+      "date": "2026-12-15",
+      "dependencies": {
+        "tigr_win32": "v0.2.0"
       }
     }
   },
