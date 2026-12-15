@@ -4,8 +4,15 @@
   "summary": "Registers custom URI schemes for the current user and reads the launch URI from arguments (Windows Registry, Linux xdg-mime).",
   "domain": "system-os",
   "use_when": "Register a myapp:// scheme or read the deep link a program was launched with; Android is unsupported.",
-  "keywords": ["deep link", "uri scheme", "protocol handler", "registry", "xdg-mime", "url handler"],
-  "latest": "v0.2.0",
+  "keywords": [
+    "deep link",
+    "uri scheme",
+    "protocol handler",
+    "registry",
+    "xdg-mime",
+    "url handler"
+  ],
+  "latest": "v0.2.1",
   "versions": {
     "v0.1.0": {
       "url": "https://github.com/conkiubebong/tigr-deeplink/releases/download/v0.1.0/tigr-deeplink-v0.1.0.zip",
@@ -61,6 +68,14 @@
       "date": "2026-12-15",
       "dependencies": {
         "tigr_win32": "v0.2.0"
+      }
+    },
+    "v0.2.1": {
+      "url": "https://github.com/conkiubebong/tigr_deeplink/releases/download/v0.2.1/tigr_deeplink-v0.2.1.zip",
+      "sha256": "11bb7f3a6fe0cd8e6ce7d3459a7c8fa1057cc3e1ee4ae771c83f324266864414",
+      "date": "2026-12-15",
+      "dependencies": {
+        "tigr_win32": "v0.2.1"
       }
     }
   },
