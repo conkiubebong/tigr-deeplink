@@ -1,6 +1,10 @@
 {
   "name": "tigr_deeplink",
   "description": "Register URI schemes and receive deep links: Windows Registry backend (advapi32), Linux xdg-mime / .desktop backend, read the URI from command-line arguments.",
+  "summary": "Registers custom URI schemes for the current user and reads the launch URI from arguments (Windows Registry, Linux xdg-mime).",
+  "domain": "system-os",
+  "use_when": "Register a myapp:// scheme or read the deep link a program was launched with; Android is unsupported.",
+  "keywords": ["deep link", "uri scheme", "protocol handler", "registry", "xdg-mime", "url handler"],
   "latest": "v0.2.0",
   "versions": {
     "v0.1.0": {

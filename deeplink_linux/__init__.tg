@@ -1,4 +1,4 @@
-"""tigr-deeplink Linux backend: xdg-mime / .desktop file handler registration.
+"""tigr_deeplink Linux backend: xdg-mime / .desktop file handler registration.
 
 On Linux, import this module directly:
 

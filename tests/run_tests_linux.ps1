@@ -1,7 +1,7 @@
 # Cross-build the Linux tests on Windows and run them under WSL.
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tests\run_tests_linux.ps1 [-Compiler daomai.exe] [-Distro Debian] [-Out dir]
 param(
-    [string]$Compiler = 'e:\github\Tigr\work\release\v0.2.4\payload\daomai.exe',
+    [string]$Compiler = $(if ($env:DAOMAI) { $env:DAOMAI } else { 'daomai' }),
     [string]$Distro   = 'Debian',
     [string]$Out      = ''
 )

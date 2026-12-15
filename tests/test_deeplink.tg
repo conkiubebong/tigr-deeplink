@@ -1,4 +1,4 @@
-# Tests for tigr-deeplink (Windows x64).
+# Tests for tigr_deeplink (Windows x64).
 #
 # Covers:
 #   _extract_uri  — command-line parsing helper (no OS side effects)
@@ -6,7 +6,7 @@
 #   deeplink_from_args  — returns "" in a plain daomai run invocation
 #
 # Run from the repository root:
-#   daomai build tests\test_deeplink.tg --release --path . --path <tigr-win32> -o out\test_deeplink.exe
+#   daomai build tests\test_deeplink.tg --release --path . --path <tigr_win32> -o out\test_deeplink.exe
 #   out\test_deeplink.exe
 
 from deeplink import deeplink_register, deeplink_unregister, deeplink_is_registered, deeplink_from_args

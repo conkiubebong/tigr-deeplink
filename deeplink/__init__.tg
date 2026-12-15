@@ -1,4 +1,4 @@
-"""tigr-deeplink: register URI schemes and receive deep links.
+"""tigr_deeplink: register URI schemes and receive deep links.
 
 Platform support
 ----------------
