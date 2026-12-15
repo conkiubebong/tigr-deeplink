@@ -1,6 +1,6 @@
 # Windows
 
-`import deeplink` calls `advapi32.dll` to write the registry and `kernel32.dll` to read the command line. It uses the `win32.text` import of `tigr-win32`.
+`import deeplink` calls `advapi32.dll` to write the registry and `kernel32.dll` to read the command line. It uses the `win32.text` import of `tigr_win32`.
 
 ## Registry keys
 

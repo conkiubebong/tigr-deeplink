@@ -2,7 +2,7 @@
 
 ## Capabilities
 
-Distribution `tigr-deeplink` exposes two import names:
+Distribution `tigr_deeplink` exposes two import names:
 
 | Import | Platform | Description |
 | --- | --- | --- |
@@ -28,6 +28,6 @@ Distribution `tigr-deeplink` exposes two import names:
 
 | Import | Used in | Version |
 | --- | --- | --- |
-| `win32.text` | `deeplink/deeplink_win.tg` | tigr-win32 v0.1.0 |
+| `win32.text` | `deeplink/deeplink_win.tg` | tigr_win32 v0.1.0 |
 
 The Linux backend (`deeplink_linux/__init__.tg`) uses `libc.so.6` directly with no other module dependencies.

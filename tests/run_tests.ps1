@@ -1,8 +1,8 @@
-# Build and run the tigr-deeplink tests (Windows x64).
+# Build and run the tigr_deeplink tests (Windows x64).
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tests\run_tests.ps1 [-Compiler daomai.exe] [-Win32 path] [-Out dir]
 param(
     [string]$Compiler = 'e:\github\Tigr\work\release\v0.2.4\payload\daomai.exe',
-    [string]$Win32    = 'e:\github\tigr-win32',
+    [string]$Win32    = 'e:\github\tigr_win32',
     [string]$Out      = ''
 )
 $ErrorActionPreference = 'Stop'

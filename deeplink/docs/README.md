@@ -1,4 +1,4 @@
-# tigr-deeplink documentation
+# tigr_deeplink documentation
 
 A deep link is a URI with your own scheme, such as `myapp://open/page`. After you register the scheme, the operating system starts your program and passes the URI to it.
 

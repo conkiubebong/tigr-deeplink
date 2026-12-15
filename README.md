@@ -1,4 +1,4 @@
-# tigr-deeplink
+# tigr_deeplink
 
 Register custom URI schemes (deep links) for the current user and read the URI your program was launched with.
 
@@ -9,10 +9,10 @@ Releases up to v0.1.5 do not check the scheme or the program path. The fix is on
 ## Install
 
 ```
-daomai install tigr-deeplink
+daomai install tigr_deeplink
 ```
 
-The dependency `tigr-win32` is listed in `update.json`.
+The dependency `tigr_win32` is listed in `update.json`.
 
 ## Quick start (Windows)
 
